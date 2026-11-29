@@ -351,3 +351,25 @@ class ParkingTelemetryStore:
         if self._on_update is not None:
             self._on_update("lighting_status", parsed)
         return parsed
+
+    def handle_lighting_control(self, _topic: str, payload: bytes) -> str | None:
+        """Process a `parking/control/lighting` command (`ON`, `OFF`, or `AUTO`)."""
+        command = payload.decode("utf-8", errors="ignore").strip().upper()
+        if command not in ("ON", "OFF", "AUTO"):
+            logger.warning("Ignored invalid lighting control command: %r", command)
+            return None
+        logger.info("Observed parking/control/lighting command: %s", command)
+        if self._on_update is not None:
+            self._on_update("lighting_control", command)
+        return command
+
+    def handle_barrier_control(self, _topic: str, payload: bytes) -> str | None:
+        """Process a `parking/control/barrier` command (`OPEN`, `CLOSE`, or `AUTO`)."""
+        command = payload.decode("utf-8", errors="ignore").strip().upper()
+        if command not in ("OPEN", "CLOSE", "AUTO"):
+            logger.warning("Ignored invalid barrier control command: %r", command)
+            return None
+        logger.info("Observed parking/control/barrier command: %s", command)
+        if self._on_update is not None:
+            self._on_update("barrier_control", command)
+        return command

@@ -25,6 +25,7 @@ from src.features.parking.api_schemas import (
     BarrierCommandResponse,
     BarrierGateConfig,
     BarrierGateStateType,
+    BarrierStatusResponse,
     EntranceQueueResponse,
     EntranceQueueStatusType,
     EnvironmentTelemetryResponse,
@@ -376,6 +377,18 @@ def get_parking_overview(
     gateway = db.scalar(
         select(GatewayStatusRecord).order_by(desc(GatewayStatusRecord.updated_at)).limit(1)
     )
+    saved_barrier = (
+        saved_config.get("barrier")
+        if isinstance(saved_config.get("barrier"), dict)
+        else {}
+    )
+    barrier = BarrierStatusResponse(
+        state=_normalize_barrier_state(
+            gateway.barrier_state if gateway is not None else saved_barrier.get("state")
+        ),
+        mode=_normalize_light_mode(saved_barrier.get("mode")),
+        updated_at=_ensure_utc(gateway.updated_at) if gateway is not None else None,
+    )
     entrance_queue = _build_entrance_queue(gateway)
     flame_alert = _build_flame_alert(gateway)
     environment = _fetch_latest_environment(telemetry_engine_getter, now)
@@ -391,6 +404,8 @@ def get_parking_overview(
 
     candidate_timestamps: list[datetime] = []
     candidate_timestamps.extend(slot.updated_at for slot in slots)
+    if barrier.updated_at is not None:
+        candidate_timestamps.append(barrier.updated_at)
     if entrance_queue.timestamp is not None:
         candidate_timestamps.append(entrance_queue.timestamp)
     if flame_alert.timestamp is not None:
@@ -408,6 +423,7 @@ def get_parking_overview(
         slots=slots,
         environment=environment,
         lights=lights,
+        barrier=barrier,
         entrance_queue=entrance_queue,
         flame_alert=flame_alert,
         occupancy_history=occupancy_history,

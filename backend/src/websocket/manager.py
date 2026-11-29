@@ -70,6 +70,12 @@ def compute_parking_events(
     if previous_lights != current_lights:
         events.append(build_ws_message("lighting_status", current.lights))
 
+    if (
+        previous.barrier.state != current.barrier.state
+        or previous.barrier.mode != current.barrier.mode
+    ):
+        events.append(build_ws_message("barrier_status", current.barrier))
+
     if previous.entrance_queue != current.entrance_queue:
         events.append(build_ws_message("entrance_queue", current.entrance_queue))
 

@@ -96,10 +96,17 @@ class FlameAlertResponse(ApiModel):
     timestamp: datetime | None = None
 
 
+class BarrierStatusResponse(ApiModel):
+    state: BarrierGateStateType = "closed"
+    mode: LightingControlModeType = "auto"
+    updated_at: datetime | None = Field(default=None, alias="updatedAt")
+
+
 class ParkingOverviewResponse(ApiModel):
     slots: list[ParkingSlotResponse]
     environment: EnvironmentTelemetryResponse
     lights: list[ParkingLightResponse]
+    barrier: BarrierStatusResponse = Field(default_factory=BarrierStatusResponse)
     entrance_queue: EntranceQueueResponse = Field(
         default_factory=EntranceQueueResponse, alias="entranceQueue"
     )

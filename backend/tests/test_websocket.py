@@ -10,6 +10,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from src.features.parking.api_schemas import (
+    BarrierStatusResponse,
     EntranceQueueResponse,
     EnvironmentTelemetryResponse,
     FlameAlertResponse,
@@ -194,6 +195,26 @@ class WebSocketDiffTests(unittest.TestCase):
         self.assertEqual(len(flame_events), 1)
         self.assertTrue(flame_events[0]["payload"]["detected"])
         self.assertEqual(flame_events[0]["payload"]["deviceId"], "yd-esp32-flame")
+
+    def test_detects_barrier_status_changes(self) -> None:
+        t1 = datetime(2026, 11, 29, 13, 30, 0, tzinfo=UTC)
+        t2 = t1 + timedelta(seconds=2)
+        previous = make_snapshot(timestamp=t1)
+        current = make_snapshot(timestamp=t2).model_copy(
+            update={
+                "barrier": BarrierStatusResponse(
+                    state="open",
+                    mode="manual",
+                    updated_at=t2,
+                )
+            }
+        )
+
+        events = compute_parking_events(previous, current)
+        barrier_events = [event for event in events if event["type"] == "barrier_status"]
+        self.assertEqual(len(barrier_events), 1)
+        self.assertEqual(barrier_events[0]["payload"]["state"], "open")
+        self.assertEqual(barrier_events[0]["payload"]["mode"], "manual")
 
 
 class WebSocketBroadcasterTests(unittest.IsolatedAsyncioTestCase):

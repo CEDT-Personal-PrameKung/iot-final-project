@@ -19,13 +19,11 @@ SUBSCRIBED_TOPICS: tuple[tuple[str, int], ...] = (
     (TOPIC_FLAME_SENSOR, 0),
     (TOPIC_LIGHTING_STATUS, 0),
     (TOPIC_ENVIRONMENT_SENSOR, 0),
-)
-
-MONITOR_TOPICS: tuple[tuple[str, int], ...] = (
-    *SUBSCRIBED_TOPICS,
     (TOPIC_LIGHTING_CONTROL, 1),
     (TOPIC_BARRIER_CONTROL, 1),
 )
+
+MONITOR_TOPICS: tuple[tuple[str, int], ...] = SUBSCRIBED_TOPICS
 
 CONTROL_TOPICS: frozenset[str] = frozenset(
     {TOPIC_LIGHTING_CONTROL, TOPIC_BARRIER_CONTROL}

@@ -195,6 +195,8 @@ class MqttSubscriberTests(unittest.TestCase):
                 TOPIC_FLAME_SENSOR,
                 TOPIC_LIGHTING_STATUS,
                 TOPIC_ENVIRONMENT_SENSOR,
+                TOPIC_LIGHTING_CONTROL,
+                TOPIC_BARRIER_CONTROL,
             ],
         )
 

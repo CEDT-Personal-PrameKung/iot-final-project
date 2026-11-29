@@ -42,6 +42,7 @@ import type {
   ParkingOverviewSnapshot,
   ParkingSlot,
   ParkingStreamStatus,
+  ParkingWebSocketEvent,
 } from "@/types/parking";
 
 const streamDotStyles: Record<ParkingStreamStatus, string> = {
@@ -68,11 +69,6 @@ export function ConfigsDashboard({
   wsUrl: serverWsUrl,
 }: ConfigsDashboardProps) {
   const wsUrl = serverWsUrl || process.env.NEXT_PUBLIC_PARKING_WS_URL;
-  const { snapshot: parking, streamStatus } = useParkingStream({
-    initialSnapshot: initialParking,
-    wsUrl,
-  });
-  const isMockStream = streamStatus === "mock";
 
   const [configs, setConfigs] =
     useState<ParkingConfigsSnapshot>(initialConfigs);
@@ -84,6 +80,106 @@ export function ConfigsDashboard({
   >("synced");
   const [syncError, setSyncError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
+  const isLocalSaveInFlightRef = useRef(false);
+
+  const handleStreamEvent = useCallback((event: ParkingWebSocketEvent) => {
+    if (isLocalSaveInFlightRef.current) {
+      return;
+    }
+
+    if (event.type === "lighting_status" && event.payload.length > 0) {
+      const liveById = new Map(event.payload.map((item) => [item.id, item]));
+      const liveGlobalMode = event.payload[0]?.mode;
+      const liveUpdatedAt = event.payload[0]?.updatedAt;
+      const current = configsRef.current;
+      const next: ParkingConfigsSnapshot = {
+        ...current,
+        updatedAt: liveUpdatedAt ?? current.updatedAt,
+        lighting: {
+          ...current.lighting,
+          globalMode: liveGlobalMode ?? current.lighting.globalMode,
+          lights: current.lighting.lights.map((light) => {
+            const live = liveById.get(light.id);
+            if (!live) {
+              return light;
+            }
+            return {
+              ...light,
+              isOn: live.isOn,
+              mode: live.mode,
+            };
+          }),
+        },
+      };
+      configsRef.current = next;
+      setConfigs(next);
+      return;
+    }
+
+    if (event.type === "barrier_status") {
+      const current = configsRef.current;
+      const next: ParkingConfigsSnapshot = {
+        ...current,
+        updatedAt: event.payload.updatedAt ?? current.updatedAt,
+        barrier: {
+          ...current.barrier,
+          state: event.payload.state,
+          mode: event.payload.mode,
+          lastOperatedAt:
+            event.payload.updatedAt ?? current.barrier.lastOperatedAt,
+        },
+      };
+      configsRef.current = next;
+      setConfigs(next);
+      return;
+    }
+
+    if (event.type === "snapshot") {
+      const current = configsRef.current;
+      const liveById = new Map(
+        event.payload.lights.map((item) => [item.id, item]),
+      );
+      const liveGlobalMode = event.payload.lights[0]?.mode;
+      const next: ParkingConfigsSnapshot = {
+        ...current,
+        updatedAt: event.payload.updatedAt,
+        lighting: {
+          ...current.lighting,
+          globalMode: liveGlobalMode ?? current.lighting.globalMode,
+          lights: current.lighting.lights.map((light) => {
+            const live = liveById.get(light.id);
+            if (!live) {
+              return light;
+            }
+            return {
+              ...light,
+              isOn: live.isOn,
+              mode: live.mode,
+            };
+          }),
+        },
+        barrier: event.payload.barrier
+          ? {
+              ...current.barrier,
+              state: event.payload.barrier.state,
+              mode: event.payload.barrier.mode,
+              lastOperatedAt:
+                event.payload.barrier.updatedAt ??
+                current.barrier.lastOperatedAt,
+            }
+          : current.barrier,
+      };
+      configsRef.current = next;
+      setConfigs(next);
+    }
+  }, []);
+
+  const { snapshot: parking, streamStatus } = useParkingStream({
+    initialSnapshot: initialParking,
+    wsUrl,
+    onEvent: handleStreamEvent,
+  });
+  const isMockStream = streamStatus === "mock";
 
   const slotById = useMemo(() => {
     const map: Record<string, ParkingSlot> = {};
@@ -104,6 +200,7 @@ export function ConfigsDashboard({
     ) => {
       setSyncState("syncing");
       setSyncError(null);
+      isLocalSaveInFlightRef.current = true;
       const seq = requestSeqRef.current + 1;
       requestSeqRef.current = seq;
 
@@ -116,6 +213,7 @@ export function ConfigsDashboard({
           if (requestSeqRef.current !== seq) {
             return;
           }
+          isLocalSaveInFlightRef.current = false;
           const synced: ParkingConfigsSnapshot = {
             ...configsRef.current,
             updatedAt: persisted.updatedAt,
@@ -129,6 +227,7 @@ export function ConfigsDashboard({
           if (requestSeqRef.current !== seq) {
             return;
           }
+          isLocalSaveInFlightRef.current = false;
           setSyncError(
             error instanceof Error
               ? error.message

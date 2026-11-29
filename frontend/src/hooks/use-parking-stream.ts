@@ -212,6 +212,7 @@ function parseParkingEvent(raw: string): ParkingWebSocketEvent | null {
       parsed.type === "slot_status" ||
       parsed.type === "environment_update" ||
       parsed.type === "lighting_status" ||
+      parsed.type === "barrier_status" ||
       parsed.type === "entrance_queue" ||
       parsed.type === "flame_alert" ||
       parsed.type === "activity_event"
@@ -284,6 +285,13 @@ function applyParkingEvent(
         updatedAt: event.payload[0]?.updatedAt ?? current.updatedAt,
         dataSource: "live",
       };
+    case "barrier_status":
+      return {
+        ...current,
+        barrier: event.payload,
+        updatedAt: event.payload.updatedAt ?? current.updatedAt,
+        dataSource: "live",
+      };
     case "entrance_queue":
       return {
         ...current,
@@ -311,11 +319,13 @@ function applyParkingEvent(
 interface UseParkingStreamOptions {
   initialSnapshot: ParkingOverviewSnapshot;
   wsUrl?: string;
+  onEvent?: (event: ParkingWebSocketEvent) => void;
 }
 
 export function useParkingStream({
   initialSnapshot,
   wsUrl,
+  onEvent,
 }: UseParkingStreamOptions) {
   const [snapshot, setSnapshot] = useState<ParkingOverviewSnapshot>(() => ({
     ...initialSnapshot,
@@ -333,6 +343,11 @@ export function useParkingStream({
     Record<string, boolean>
   >({});
   const reconnectAttemptsRef = useRef(0);
+  const onEventRef = useRef(onEvent);
+
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  }, [onEvent]);
 
   useEffect(() => {
     if (!wsUrl) {
@@ -368,6 +383,7 @@ export function useParkingStream({
           return;
         }
         setSnapshot((prev) => applyParkingEvent(prev, event));
+        onEventRef.current?.(event);
       };
 
       socket.onerror = () => {

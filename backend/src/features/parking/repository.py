@@ -17,6 +17,7 @@ from src.database.models.parking import (
     LightingStatusRecord,
     ParkingActivityEventRecord,
     ParkingSlotRecord,
+    SystemConfigRecord,
 )
 from src.features.parking.schemas import (
     LightingStatusPayload,
@@ -117,6 +118,10 @@ class ParkingPersistenceService:
             return self.persist_flame_sensor(payload)
         if kind == "lighting_status" and isinstance(payload, LightingStatusPayload):
             return self.persist_lighting_status(payload)
+        if kind == "lighting_control" and isinstance(payload, str):
+            return self.persist_lighting_control_command(payload)
+        if kind == "barrier_control" and isinstance(payload, str):
+            return self.persist_barrier_control_command(payload)
         return False
 
     def persist_parking_status(self, payload: ParkingStatusPayload) -> bool:
@@ -726,6 +731,177 @@ class ParkingPersistenceService:
                         )
                         return True
                     return False
+
+    def persist_lighting_control_command(self, command: str) -> bool:
+        """Sync lighting mode/state when an external MQTT command is published on `parking/control/lighting`."""
+        normalized = command.strip().upper()
+        if normalized not in ("ON", "OFF", "AUTO"):
+            return False
+
+        with self._lock:
+            if self._session_factory is None:
+                self._warn_neon_missing()
+                return False
+
+            now = datetime.now(UTC)
+            next_mode = "auto" if normalized == "AUTO" else "manual"
+            next_leds_on = True if normalized == "ON" else (False if normalized == "OFF" else None)
+
+            with self._session_factory() as session:
+                with session.begin():
+                    records = session.query(LightingStatusRecord).all()
+                    changed = False
+
+                    if not records:
+                        session.add(
+                            LightingStatusRecord(
+                                device_id="yd-esp32-lighting",
+                                leds_on=bool(next_leds_on) if next_leds_on is not None else False,
+                                mode=next_mode,
+                                measured_at=now,
+                                updated_at=now,
+                            )
+                        )
+                        changed = True
+                    else:
+                        for record in records:
+                            if record.mode != next_mode:
+                                record.mode = next_mode
+                                changed = True
+                            if next_leds_on is not None and record.leds_on != next_leds_on:
+                                record.leds_on = next_leds_on
+                                changed = True
+                            if changed:
+                                record.updated_at = now
+
+                    config_record = session.get(SystemConfigRecord, "parking")
+                    if config_record is not None and isinstance(config_record.config_json, dict):
+                        config_copy = dict(config_record.config_json)
+                        lighting_cfg = dict(config_copy.get("lighting") or {})
+                        prev_global_mode = lighting_cfg.get("globalMode") or lighting_cfg.get("global_mode")
+                        if prev_global_mode != next_mode:
+                            lighting_cfg["globalMode"] = next_mode
+                            changed = True
+                        lights_list = lighting_cfg.get("lights")
+                        if isinstance(lights_list, list):
+                            updated_lights = []
+                            for item in lights_list:
+                                if isinstance(item, dict):
+                                    item_copy = dict(item)
+                                    if item_copy.get("mode") != next_mode:
+                                        item_copy["mode"] = next_mode
+                                        changed = True
+                                    if next_leds_on is not None and item_copy.get("isOn") != next_leds_on:
+                                        item_copy["isOn"] = next_leds_on
+                                        changed = True
+                                    updated_lights.append(item_copy)
+                                else:
+                                    updated_lights.append(item)
+                            lighting_cfg["lights"] = updated_lights
+                        if changed:
+                            config_copy["lighting"] = lighting_cfg
+                            config_record.config_json = config_copy
+                            config_record.updated_at = now
+
+                    if changed:
+                        summary = (
+                            "Parking lights switched to auto mode"
+                            if normalized == "AUTO"
+                            else f"Parking lights turned {'on' if normalized == 'ON' else 'off'}"
+                        )
+                        session.add(
+                            ParkingActivityEventRecord(
+                                event_type="lighting",
+                                device_id=records[0].device_id if records else "yd-esp32-lighting",
+                                summary=summary,
+                                detail=f"Synced from MQTT command '{normalized}'",
+                                occurred_at=now,
+                            )
+                        )
+
+            return changed
+
+    def persist_barrier_control_command(self, command: str) -> bool:
+        """Sync barrier mode/state when an external MQTT command is published on `parking/control/barrier`."""
+        normalized = command.strip().upper()
+        if normalized not in ("OPEN", "CLOSE", "AUTO"):
+            return False
+
+        with self._lock:
+            if self._session_factory is None:
+                self._warn_neon_missing()
+                return False
+
+            now = datetime.now(UTC)
+            next_mode = "auto" if normalized == "AUTO" else "manual"
+            next_state = "open" if normalized == "OPEN" else ("closed" if normalized == "CLOSE" else None)
+
+            with self._session_factory() as session:
+                with session.begin():
+                    gateway = session.get(GatewayStatusRecord, self._gateway_id)
+                    changed = False
+
+                    if gateway is None:
+                        gateway = GatewayStatusRecord(
+                            gateway_id=self._gateway_id,
+                            barrier_state=next_state or "closed",
+                            servo_target_angle=90.0 if next_state == "open" else 0.0,
+                            updated_at=now,
+                        )
+                        session.add(gateway)
+                        changed = True
+                    elif next_state is not None and gateway.barrier_state != next_state:
+                        gateway.barrier_state = next_state
+                        gateway.servo_target_angle = 90.0 if next_state == "open" else 0.0
+                        gateway.updated_at = now
+                        changed = True
+
+                    config_record = session.get(SystemConfigRecord, "parking")
+                    if config_record is None:
+                        config_record = SystemConfigRecord(
+                            key="parking",
+                            config_json={
+                                "barrier": {
+                                    "mode": next_mode,
+                                    "state": next_state or gateway.barrier_state,
+                                }
+                            },
+                            updated_at=now,
+                        )
+                        session.add(config_record)
+                        changed = True
+                    elif isinstance(config_record.config_json, dict):
+                        config_copy = dict(config_record.config_json)
+                        barrier_cfg = dict(config_copy.get("barrier") or {})
+                        if barrier_cfg.get("mode") != next_mode:
+                            barrier_cfg["mode"] = next_mode
+                            changed = True
+                        if next_state is not None and barrier_cfg.get("state") != next_state:
+                            barrier_cfg["state"] = next_state
+                            changed = True
+                        if changed:
+                            barrier_cfg["lastOperatedAt"] = now.isoformat()
+                            config_copy["barrier"] = barrier_cfg
+                            config_record.config_json = config_copy
+                            config_record.updated_at = now
+
+                    if changed:
+                        summary = (
+                            "Barrier gate switched to auto mode"
+                            if normalized == "AUTO"
+                            else f"Barrier gate {'opened' if normalized == 'OPEN' else 'closed'}"
+                        )
+                        session.add(
+                            ParkingActivityEventRecord(
+                                event_type="barrier",
+                                device_id=gateway.gateway_id,
+                                summary=summary,
+                                detail=f"Synced from MQTT command '{normalized}'",
+                                occurred_at=now,
+                            )
+                        )
+
+            return changed
 
     def _warn_neon_missing(self) -> None:
         if not self._neon_warned:

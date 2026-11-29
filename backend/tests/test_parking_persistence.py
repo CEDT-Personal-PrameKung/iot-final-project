@@ -24,9 +24,11 @@ from src.features.parking import (
 )
 from src.features.sensors import EntranceQueuePayload, EntranceSensorPayload
 from src.mqtt.topics import (
+    TOPIC_BARRIER_CONTROL,
     TOPIC_ENTRANCE_QUEUE,
     TOPIC_ENTRANCE_SENSOR,
     TOPIC_FLAME_SENSOR,
+    TOPIC_LIGHTING_CONTROL,
     TOPIC_LIGHTING_STATUS,
     TOPIC_PARKING_STATUS,
     TOPIC_VISION_DETECTION,
@@ -420,6 +422,38 @@ class ParkingPersistenceTests(unittest.TestCase):
             )
             self.assertEqual([e.event_type for e in events], ["flame", "flame"])
             self.assertIn("cleared", events[1].summary)
+
+    def test_syncs_external_lighting_and_barrier_mqtt_control_commands_idempotently(
+        self,
+    ) -> None:
+        store = ParkingTelemetryStore(on_update=self.persistence.handle_telemetry_update)
+
+        # Seed manual lighting ON state
+        self.persistence.persist_lighting_control_command("ON")
+        with self.session_factory() as session:
+            light = session.query(LightingStatusRecord).first()
+            assert light is not None
+            self.assertEqual(light.mode, "manual")
+            self.assertTrue(light.leds_on)
+
+        # External MQTT command switches lighting to AUTO -> updates DB
+        store.handle_lighting_control(TOPIC_LIGHTING_CONTROL, b"AUTO")
+        # Duplicate echo of AUTO is an idempotent no-op (returns False)
+        self.assertFalse(self.persistence.persist_lighting_control_command("AUTO"))
+
+        # External MQTT command opens barrier, then switches to AUTO
+        store.handle_barrier_control(TOPIC_BARRIER_CONTROL, b"OPEN")
+        self.assertFalse(self.persistence.persist_barrier_control_command("OPEN"))
+        store.handle_barrier_control(TOPIC_BARRIER_CONTROL, b"AUTO")
+
+        with self.session_factory() as session:
+            light = session.query(LightingStatusRecord).first()
+            assert light is not None
+            self.assertEqual(light.mode, "auto")
+
+            gateway = session.get(GatewayStatusRecord, "rpi5-gateway-01")
+            assert gateway is not None
+            self.assertEqual(gateway.barrier_state, "open")
 
 
 if __name__ == "__main__":

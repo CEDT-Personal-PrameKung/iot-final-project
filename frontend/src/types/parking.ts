@@ -58,6 +58,12 @@ export interface FlameAlert {
   timestamp: string | null;
 }
 
+export interface BarrierStatus {
+  state: "open" | "closed";
+  mode: "auto" | "manual";
+  updatedAt: string | null;
+}
+
 export type ParkingDataSource = "mock" | "live";
 
 export interface OccupancyTrendPoint {
@@ -88,6 +94,7 @@ export interface ParkingOverviewSnapshot {
   slots: ParkingSlot[];
   environment: EnvironmentTelemetry;
   lights: ParkingLight[];
+  barrier?: BarrierStatus;
   entranceQueue: EntranceQueue;
   flameAlert: FlameAlert;
   occupancyHistory: OccupancyTrendPoint[];
@@ -108,6 +115,7 @@ export type ParkingWebSocketEvent =
   | { type: "slot_status"; payload: ParkingSlot }
   | { type: "environment_update"; payload: EnvironmentTelemetry }
   | { type: "lighting_status"; payload: ParkingLight[] }
+  | { type: "barrier_status"; payload: BarrierStatus }
   | { type: "entrance_queue"; payload: EntranceQueue }
   | { type: "flame_alert"; payload: FlameAlert }
   | { type: "activity_event"; payload: ParkingActivityEvent };

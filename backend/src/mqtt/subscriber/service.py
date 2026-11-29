@@ -18,11 +18,14 @@ from src.features.parking.telemetry_state import ParkingTelemetryStore
 from src.features.sensors.environment import record_environment_reading
 from src.mqtt.client import MqttConfig, create_mqtt_client, load_mqtt_config
 from src.mqtt.topics import (
+    CONTROL_TOPICS,
     SUBSCRIBED_TOPICS,
+    TOPIC_BARRIER_CONTROL,
     TOPIC_ENTRANCE_QUEUE,
     TOPIC_ENTRANCE_SENSOR,
     TOPIC_ENVIRONMENT_SENSOR,
     TOPIC_FLAME_SENSOR,
+    TOPIC_LIGHTING_CONTROL,
     TOPIC_LIGHTING_STATUS,
     TOPIC_PARKING_STATUS,
     TOPIC_VISION_DETECTION,
@@ -122,6 +125,13 @@ class MqttSubscriber:
         _userdata: Any,
         message: mqtt.MQTTMessage,
     ) -> None:
+        if message.topic in CONTROL_TOPICS and bool(getattr(message, "retain", False)):
+            logger.debug(
+                "Ignored retained control command on topic '%s'",
+                message.topic,
+            )
+            return
+
         handler = self._handlers.get(message.topic)
         if handler is None:
             logger.debug(
@@ -263,6 +273,12 @@ def build_default_subscriber(
     )
     subscriber.register_handler(
         TOPIC_LIGHTING_STATUS, telemetry_store.handle_lighting_status
+    )
+    subscriber.register_handler(
+        TOPIC_LIGHTING_CONTROL, telemetry_store.handle_lighting_control
+    )
+    subscriber.register_handler(
+        TOPIC_BARRIER_CONTROL, telemetry_store.handle_barrier_control
     )
     subscriber.register_handler(TOPIC_ENVIRONMENT_SENSOR, handle_environment_reading)
     return subscriber
