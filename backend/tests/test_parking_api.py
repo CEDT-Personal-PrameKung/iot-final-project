@@ -163,6 +163,10 @@ class ParkingApiTests(unittest.TestCase):
                         queue_status="IN_QUEUE",
                         queue_distance_cm=22.5,
                         last_queue_at=now,
+                        flame_detected=True,
+                        flame_device_id="yd-esp32-flame",
+                        flame_raw_value=115.0,
+                        last_flame_at=now,
                         updated_at=now,
                     ),
                     LightingStatusRecord(
@@ -236,6 +240,9 @@ class ParkingApiTests(unittest.TestCase):
         self.assertEqual(body["entranceQueue"]["status"], "IN_QUEUE")
         self.assertEqual(body["entranceQueue"]["distance"], 22.5)
         self.assertIsNotNone(body["entranceQueue"]["timestamp"])
+        self.assertTrue(body["flameAlert"]["detected"])
+        self.assertEqual(body["flameAlert"]["deviceId"], "yd-esp32-flame")
+        self.assertEqual(body["flameAlert"]["rawValue"], 115.0)
         self.assertEqual(len(body["occupancyHistory"]), 1)
         self.assertEqual(body["occupancyHistory"][0]["occupied"], 1)
         self.assertEqual(len(body["recentActivity"]), 2)
@@ -262,6 +269,15 @@ class ParkingApiTests(unittest.TestCase):
             empty_response.json(),
             {"status": "NO_VEHICLE", "distance": None, "timestamp": None},
         )
+
+    def test_flame_status_endpoint_returns_latest_alert(self) -> None:
+        response = self.client.get("/parking/sensor/flame")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["detected"])
+        self.assertEqual(body["deviceId"], "yd-esp32-flame")
+        self.assertEqual(body["rawValue"], 115.0)
+        self.assertIsNotNone(body["timestamp"])
 
     def test_parking_overview_survives_missing_tiger_cloud(self) -> None:
         app.dependency_overrides[get_optional_telemetry_engine_getter] = lambda: None

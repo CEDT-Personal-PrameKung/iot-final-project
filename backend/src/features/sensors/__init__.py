@@ -12,6 +12,7 @@ from src.features.sensors.environment import (
     EnvironmentReading,
     record_environment_reading,
 )
+from src.features.sensors.flame import FlameSensorPayload
 
 __all__ = [
     "EntranceIrReading",
@@ -19,6 +20,7 @@ __all__ = [
     "EntranceSensorPayload",
     "EnvironmentMeasurements",
     "EnvironmentReading",
+    "FlameSensorPayload",
     "ObstacleReading",
     "QueueStatus",
     "record_environment_reading",

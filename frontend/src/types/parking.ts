@@ -51,6 +51,13 @@ export interface EntranceQueue {
   timestamp: string | null;
 }
 
+export interface FlameAlert {
+  detected: boolean;
+  deviceId: string | null;
+  rawValue: number | null;
+  timestamp: string | null;
+}
+
 export type ParkingDataSource = "mock" | "live";
 
 export interface OccupancyTrendPoint {
@@ -82,6 +89,7 @@ export interface ParkingOverviewSnapshot {
   environment: EnvironmentTelemetry;
   lights: ParkingLight[];
   entranceQueue: EntranceQueue;
+  flameAlert: FlameAlert;
   occupancyHistory: OccupancyTrendPoint[];
   recentActivity: ParkingActivityEvent[];
   updatedAt: string;
@@ -101,4 +109,5 @@ export type ParkingWebSocketEvent =
   | { type: "environment_update"; payload: EnvironmentTelemetry }
   | { type: "lighting_status"; payload: ParkingLight[] }
   | { type: "entrance_queue"; payload: EntranceQueue }
+  | { type: "flame_alert"; payload: FlameAlert }
   | { type: "activity_event"; payload: ParkingActivityEvent };

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from src.features.parking.api_schemas import (
     EntranceQueueResponse,
     EnvironmentTelemetryResponse,
+    FlameAlertResponse,
     ParkingActivityEventResponse,
     ParkingLightResponse,
     ParkingOverviewResponse,
@@ -172,6 +173,27 @@ class WebSocketDiffTests(unittest.TestCase):
         self.assertEqual(len(queue_events), 1)
         self.assertEqual(queue_events[0]["payload"]["status"], "IN_QUEUE")
         self.assertEqual(queue_events[0]["payload"]["distance"], 18.25)
+
+    def test_detects_flame_alert_changes(self) -> None:
+        t1 = datetime(2026, 11, 29, 13, 20, 0, tzinfo=UTC)
+        t2 = t1 + timedelta(seconds=3)
+        previous = make_snapshot(timestamp=t1)
+        current = make_snapshot(timestamp=t2).model_copy(
+            update={
+                "flame_alert": FlameAlertResponse(
+                    detected=True,
+                    device_id="yd-esp32-flame",
+                    raw_value=120.0,
+                    timestamp=t2,
+                )
+            }
+        )
+
+        events = compute_parking_events(previous, current)
+        flame_events = [event for event in events if event["type"] == "flame_alert"]
+        self.assertEqual(len(flame_events), 1)
+        self.assertTrue(flame_events[0]["payload"]["detected"])
+        self.assertEqual(flame_events[0]["payload"]["deviceId"], "yd-esp32-flame")
 
 
 class WebSocketBroadcasterTests(unittest.IsolatedAsyncioTestCase):

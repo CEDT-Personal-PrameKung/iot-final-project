@@ -256,10 +256,11 @@ export function ConfigsDashboard({
         </div>
       </div>
 
-      {/* Same horizontal Queue & Environment Telemetry strip as /parking */}
+      {/* Same horizontal Fire Safety, Queue & Environment Telemetry strip as /parking */}
       <ParkingSummary
         environment={parking.environment}
         entranceQueue={parking.entranceQueue}
+        flameAlert={parking.flameAlert}
       />
 
       {/* Easy-access Quick Barrier Control Bar (Auto / Open / Close) */}

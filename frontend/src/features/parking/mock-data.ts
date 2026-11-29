@@ -132,6 +132,12 @@ export const MOCK_PARKING_SNAPSHOT: ParkingOverviewSnapshot = {
     distance: 145.0,
     timestamp: "2026-11-25T15:29:52.000Z",
   },
+  flameAlert: {
+    detected: false,
+    deviceId: "flame-sensor-01",
+    rawValue: null,
+    timestamp: "2026-11-25T15:29:52.000Z",
+  },
   occupancyHistory: [
     {
       timestamp: "2026-11-25T12:00:00.000Z",

@@ -167,6 +167,7 @@ export function ParkingDashboard({
       <ParkingSummary
         environment={snapshot.environment}
         entranceQueue={snapshot.entranceQueue}
+        flameAlert={snapshot.flameAlert}
       />
 
       <section aria-label="Parking map" className="flex flex-col gap-4">

@@ -10,6 +10,7 @@ All edge nodes (Raspberry Pi 5, YD-ESP32-23) and the FastAPI backend connect dir
 | `parking/vision/detection` | Raspberry Pi 5 | Backend | 0 | No | Neon (`gateway_status.inference_fps`, `parking_slots.camera_detection`, throttled) |
 | `parking/sensor/entrance` | Raspberry Pi 5 | Backend | 0 | No | Neon (`gateway_status` entrance/exit/obstacle fields, throttled) |
 | `parking/entrance/queue` | Raspberry Pi 5 | Backend | 0 | No | Neon (`gateway_status` queue status/distance + `parking_activity_events` on transition, throttled) |
+| `parking/sensor/flame` | ESP32 / Raspberry Pi 5 | Backend | 0 | No | Neon (`gateway_status` flame alert state + `parking_activity_events` on fire/clear transition) |
 | `parking/sensor/environment` | YD-ESP32-23 | Raspberry Pi 5, Backend | 0 | No | Tiger Cloud (`environment_readings`) |
 | `parking/lighting/status` | YD-ESP32-23 | Raspberry Pi 5, Backend | 0 | Yes | Neon (`lighting_status`, `parking_activity_events` on toggle) |
 | `parking/control/lighting` | Backend, Raspberry Pi 5 | YD-ESP32-23 | 1 | No | Authorized command (`ON`, `OFF`, `AUTO`) |
@@ -123,7 +124,20 @@ Barrier entrance queue status published when the ultrasonic sensor mounted in fr
 }
 ```
 
-### 5. `parking/sensor/environment`
+### 5. `parking/sensor/flame`
+
+Fire/flame detection sensor telemetry. Triggers an immediate real-time fire alert banner across the web dashboard for both admins and users (`detected` is `true` when flame is detected and `false` when clear; `raw_value` and `device_id` are optional; ESP32-style `timestamp_unix_s`, `flame_detected`, or `status: "FIRE"|"NORMAL"` aliases are also accepted).
+
+```json
+{
+  "device_id": "yd-esp32-flame",
+  "timestamp": "2026-11-29T20:20:00+07:00",
+  "detected": true,
+  "raw_value": 120
+}
+```
+
+### 6. `parking/sensor/environment`
 
 Published by the YD-ESP32-23 (`light_raw` is a 12-bit ADC value `0`–`4095`; `environment` is `null` when BME280 is unavailable).
 

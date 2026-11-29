@@ -26,6 +26,7 @@ from src.features.sensors import EntranceQueuePayload, EntranceSensorPayload
 from src.mqtt.topics import (
     TOPIC_ENTRANCE_QUEUE,
     TOPIC_ENTRANCE_SENSOR,
+    TOPIC_FLAME_SENSOR,
     TOPIC_LIGHTING_STATUS,
     TOPIC_PARKING_STATUS,
     TOPIC_VISION_DETECTION,
@@ -33,6 +34,7 @@ from src.mqtt.topics import (
 from tests.test_mqtt_handlers import (
     SAMPLE_ENTRANCE_QUEUE,
     SAMPLE_ENTRANCE_SENSOR,
+    SAMPLE_FLAME_SENSOR,
     SAMPLE_LIGHTING_STATUS,
     SAMPLE_PARKING_STATUS,
     SAMPLE_VISION_DETECTION,
@@ -377,6 +379,46 @@ class ParkingPersistenceTests(unittest.TestCase):
             )
             self.assertEqual(len(events), 2)
             self.assertEqual([e.event_type for e in events], ["queue", "queue"])
+            self.assertIn("cleared", events[1].summary)
+
+    def test_persists_flame_sensor_alert_and_clear_transitions(self) -> None:
+        store = ParkingTelemetryStore(on_update=self.persistence.handle_telemetry_update)
+        store.handle_flame_sensor(TOPIC_FLAME_SENSOR, SAMPLE_FLAME_SENSOR)
+
+        with self.session_factory() as session:
+            gateway = session.get(GatewayStatusRecord, "rpi5-gateway-01")
+            assert gateway is not None
+            self.assertTrue(gateway.flame_detected)
+            self.assertEqual(gateway.flame_device_id, "yd-esp32-flame")
+            self.assertEqual(gateway.flame_raw_value, 120.0)
+            self.assertIsNotNone(gateway.last_flame_at)
+
+            events = session.query(ParkingActivityEventRecord).all()
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0].event_type, "flame")
+            self.assertIn("Fire / flame detected", events[0].summary)
+
+        cleared = json.dumps(
+            {
+                "device_id": "yd-esp32-flame",
+                "timestamp": "2026-11-29T13:20:30+00:00",
+                "detected": False,
+                "raw_value": 4050,
+            }
+        ).encode()
+        store.handle_flame_sensor(TOPIC_FLAME_SENSOR, cleared)
+
+        with self.session_factory() as session:
+            gateway = session.get(GatewayStatusRecord, "rpi5-gateway-01")
+            assert gateway is not None
+            self.assertFalse(gateway.flame_detected)
+            self.assertEqual(gateway.flame_raw_value, 4050.0)
+            events = (
+                session.query(ParkingActivityEventRecord)
+                .order_by(ParkingActivityEventRecord.occurred_at)
+                .all()
+            )
+            self.assertEqual([e.event_type for e in events], ["flame", "flame"])
             self.assertIn("cleared", events[1].summary)
 
 

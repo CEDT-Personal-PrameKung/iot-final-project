@@ -89,12 +89,22 @@ class EntranceQueueResponse(ApiModel):
     timestamp: datetime | None = None
 
 
+class FlameAlertResponse(ApiModel):
+    detected: bool = False
+    device_id: str | None = Field(default=None, alias="deviceId")
+    raw_value: float | None = Field(default=None, alias="rawValue")
+    timestamp: datetime | None = None
+
+
 class ParkingOverviewResponse(ApiModel):
     slots: list[ParkingSlotResponse]
     environment: EnvironmentTelemetryResponse
     lights: list[ParkingLightResponse]
     entrance_queue: EntranceQueueResponse = Field(
         default_factory=EntranceQueueResponse, alias="entranceQueue"
+    )
+    flame_alert: FlameAlertResponse = Field(
+        default_factory=FlameAlertResponse, alias="flameAlert"
     )
     occupancy_history: list[OccupancyTrendPointResponse] = Field(alias="occupancyHistory")
     recent_activity: list[ParkingActivityEventResponse] = Field(alias="recentActivity")
