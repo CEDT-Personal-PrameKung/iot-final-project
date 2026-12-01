@@ -1,4 +1,4 @@
-import { CarFront, Droplets, Gauge, Sun, Thermometer } from "lucide-react";
+import { CarFront, Droplets, Gauge, Moon, Sun, Thermometer } from "lucide-react";
 
 import {
   Card,
@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/card";
 import {
   ENTRANCE_QUEUE_STATUS_LABEL,
-  LIGHT_CONDITION_LABEL,
+  isAmbientLightDark,
 } from "@/features/parking/formatters";
 import { cn } from "@/lib/utils";
 import type { EntranceQueue, EnvironmentTelemetry } from "@/types/parking";
@@ -143,17 +143,22 @@ export function ParkingSummary({
           <CardTitle className="text-xs font-medium text-muted-foreground">
             Ambient Light
           </CardTitle>
-          <Sun aria-hidden="true" className="size-4 text-muted-foreground" />
+          {isAmbientLightDark(environment.lightLux) ? (
+            <Moon
+              aria-hidden="true"
+              className="size-4 text-muted-foreground"
+            />
+          ) : (
+            <Sun
+              aria-hidden="true"
+              className="size-4 text-muted-foreground"
+            />
+          )}
         </CardHeader>
         <CardContent className="flex flex-col gap-1">
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-tight tabular-nums">
-              {environment.lightLux} lx
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {LIGHT_CONDITION_LABEL[environment.lightCondition]}
-            </span>
-          </div>
+          <span className="text-2xl font-semibold tracking-tight">
+            {isAmbientLightDark(environment.lightLux) ? "Dark" : "Bright"}
+          </span>
           <p className="text-xs text-muted-foreground">LDR sensor</p>
         </CardContent>
       </Card>

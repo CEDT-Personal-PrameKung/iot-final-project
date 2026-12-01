@@ -19,8 +19,8 @@ import {
 } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import {
-  LIGHT_CONDITION_LABEL,
   formatTelemetryTime,
+  isAmbientLightDark,
 } from "@/features/parking/formatters";
 import { cn } from "@/lib/utils";
 import type { EnvironmentTelemetry, ParkingLight } from "@/types/parking";
@@ -100,14 +100,9 @@ export function EnvironmentLightingSection({
                 <Sun aria-hidden="true" className="size-3.5" />
                 Ambient Light
               </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-xl font-semibold tracking-tight tabular-nums">
-                  {environment.lightLux} lx
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {LIGHT_CONDITION_LABEL[environment.lightCondition]}
-                </span>
-              </div>
+              <span className="text-xl font-semibold tracking-tight">
+                {isAmbientLightDark(environment.lightLux) ? "Dark" : "Bright"}
+              </span>
             </div>
           </div>
         </CardContent>

@@ -108,6 +108,13 @@ export const LIGHT_CONDITION_LABEL: Record<LightCondition, string> = {
   dark: "Dark",
 };
 
+// Equivalent lux of ESP32 AUTO lighting threshold (LDR_THRESHOLD = 1200 / 4095, higher raw = darker).
+const AUTO_LIGHT_DARK_LUX_THRESHOLD = Math.round(((4095 - 1200) / 4095) * 1000);
+
+export function isAmbientLightDark(lightLux: number): boolean {
+  return lightLux <= AUTO_LIGHT_DARK_LUX_THRESHOLD;
+}
+
 export const ENTRANCE_QUEUE_STATUS_LABEL: Record<EntranceQueueStatus, string> = {
   NO_VEHICLE: "No Vehicle",
   IN_QUEUE: "In Queue",
