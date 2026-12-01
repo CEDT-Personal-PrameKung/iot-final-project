@@ -1,11 +1,4 @@
-import {
-  CarFront,
-  Droplets,
-  Flame,
-  Gauge,
-  Sun,
-  Thermometer,
-} from "lucide-react";
+import { CarFront, Droplets, Gauge, Sun, Thermometer } from "lucide-react";
 
 import {
   Card,
@@ -18,11 +11,7 @@ import {
   LIGHT_CONDITION_LABEL,
 } from "@/features/parking/formatters";
 import { cn } from "@/lib/utils";
-import type {
-  EntranceQueue,
-  EnvironmentTelemetry,
-  FlameAlert,
-} from "@/types/parking";
+import type { EntranceQueue, EnvironmentTelemetry } from "@/types/parking";
 
 const DEFAULT_ENTRANCE_QUEUE: EntranceQueue = {
   status: "NO_VEHICLE",
@@ -30,26 +19,16 @@ const DEFAULT_ENTRANCE_QUEUE: EntranceQueue = {
   timestamp: null,
 };
 
-const DEFAULT_FLAME_ALERT: FlameAlert = {
-  detected: false,
-  deviceId: null,
-  rawValue: null,
-  timestamp: null,
-};
-
 interface ParkingSummaryProps {
   environment: EnvironmentTelemetry;
   entranceQueue?: EntranceQueue;
-  flameAlert?: FlameAlert;
 }
 
 export function ParkingSummary({
   environment,
   entranceQueue = DEFAULT_ENTRANCE_QUEUE,
-  flameAlert = DEFAULT_FLAME_ALERT,
 }: ParkingSummaryProps) {
   const isInQueue = entranceQueue.status === "IN_QUEUE";
-  const isFlameDetected = flameAlert.detected;
   const queueSubtitle = isInQueue
     ? entranceQueue.distance !== null
       ? `Vehicle at ${entranceQueue.distance.toFixed(1)} cm`
@@ -57,71 +36,16 @@ export function ParkingSummary({
     : entranceQueue.distance !== null
       ? `Barrier clear · ${entranceQueue.distance.toFixed(1)} cm`
       : "Barrier ultrasonic";
-  const flameSubtitle = isFlameDetected
-    ? flameAlert.rawValue !== null
-      ? `Alert active · ${flameAlert.rawValue}`
-      : "Evacuate immediately"
-    : flameAlert.rawValue !== null
-      ? `No flame · ${flameAlert.rawValue}`
-      : "Flame sensor";
 
   return (
     <section
-      aria-label="Fire safety, entrance queue, and environment telemetry"
-      className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"
+      aria-label="Entrance queue and environment telemetry"
+      className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
     >
       <Card
         size="sm"
         className={cn(
-          "transition-colors",
-          isFlameDetected &&
-            "border-status-occupied/50 bg-status-occupied-muted/60",
-        )}
-      >
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
-          <CardTitle className="text-xs font-medium text-muted-foreground">
-            Fire Safety
-          </CardTitle>
-          <Flame
-            aria-hidden="true"
-            className={cn(
-              "size-4",
-              isFlameDetected
-                ? "animate-pulse text-status-occupied"
-                : "text-muted-foreground",
-            )}
-          />
-        </CardHeader>
-        <CardContent className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-2 shrink-0 rounded-full",
-                isFlameDetected
-                  ? "animate-pulse bg-status-occupied"
-                  : "bg-status-available",
-              )}
-            />
-            <span
-              className={cn(
-                "text-2xl font-semibold tracking-tight whitespace-nowrap",
-                isFlameDetected && "text-status-occupied",
-              )}
-            >
-              {isFlameDetected ? "Fire Alert" : "Normal"}
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {flameSubtitle}
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card
-        size="sm"
-        className={cn(
-          "transition-colors",
+          "col-span-2 transition-colors sm:col-span-1",
           isInQueue && "border-status-warning/40 bg-status-warning-muted/40",
         )}
       >

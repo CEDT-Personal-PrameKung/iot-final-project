@@ -79,9 +79,6 @@ def compute_parking_events(
     if previous.entrance_queue != current.entrance_queue:
         events.append(build_ws_message("entrance_queue", current.entrance_queue))
 
-    if previous.flame_alert != current.flame_alert:
-        events.append(build_ws_message("flame_alert", current.flame_alert))
-
     previous_activity_ids = {item.id for item in previous.recent_activity}
     new_activities = [
         item

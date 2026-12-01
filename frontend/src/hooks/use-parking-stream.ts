@@ -9,7 +9,6 @@ import {
 import { setParkingLightState } from "@/lib/api/parking";
 import type {
   EntranceQueue,
-  FlameAlert,
   OccupancyTrendPoint,
   ParkingActivityEvent,
   ParkingOverviewSnapshot,
@@ -23,13 +22,6 @@ import type {
 const DEFAULT_ENTRANCE_QUEUE: EntranceQueue = {
   status: "NO_VEHICLE",
   distance: null,
-  timestamp: null,
-};
-
-const DEFAULT_FLAME_ALERT: FlameAlert = {
-  detected: false,
-  deviceId: null,
-  rawValue: null,
   timestamp: null,
 };
 
@@ -214,7 +206,6 @@ function parseParkingEvent(raw: string): ParkingWebSocketEvent | null {
       parsed.type === "lighting_status" ||
       parsed.type === "barrier_status" ||
       parsed.type === "entrance_queue" ||
-      parsed.type === "flame_alert" ||
       parsed.type === "activity_event"
     ) {
       return parsed as ParkingWebSocketEvent;
@@ -235,7 +226,6 @@ function applyParkingEvent(
       return {
         ...event.payload,
         entranceQueue: event.payload.entranceQueue ?? DEFAULT_ENTRANCE_QUEUE,
-        flameAlert: event.payload.flameAlert ?? DEFAULT_FLAME_ALERT,
         recentActivity: event.payload.recentActivity.slice(
           0,
           MAX_ACTIVITY_EVENTS,
@@ -299,13 +289,6 @@ function applyParkingEvent(
         updatedAt: event.payload.timestamp ?? current.updatedAt,
         dataSource: "live",
       };
-    case "flame_alert":
-      return {
-        ...current,
-        flameAlert: event.payload,
-        updatedAt: event.payload.timestamp ?? current.updatedAt,
-        dataSource: "live",
-      };
     case "activity_event":
       return {
         ...current,
@@ -330,7 +313,6 @@ export function useParkingStream({
   const [snapshot, setSnapshot] = useState<ParkingOverviewSnapshot>(() => ({
     ...initialSnapshot,
     entranceQueue: initialSnapshot.entranceQueue ?? DEFAULT_ENTRANCE_QUEUE,
-    flameAlert: initialSnapshot.flameAlert ?? DEFAULT_FLAME_ALERT,
     recentActivity: initialSnapshot.recentActivity.slice(
       0,
       MAX_ACTIVITY_EVENTS,

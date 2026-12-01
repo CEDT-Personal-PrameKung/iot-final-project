@@ -104,12 +104,6 @@ class GatewayStatusRecord(Base):
     )
     queue_distance_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     last_queue_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    flame_detected: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default="false"
-    )
-    flame_device_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    flame_raw_value: Mapped[float | None] = mapped_column(Float, nullable=True)
-    last_flame_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_vision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_entrance_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -141,7 +135,7 @@ class ParkingActivityEventRecord(Base):
     __tablename__ = "parking_activity_events"
     __table_args__ = (
         CheckConstraint(
-            "event_type IN ('entry', 'exit', 'offline', 'online', 'lighting', 'barrier', 'queue', 'flame')",
+            "event_type IN ('entry', 'exit', 'offline', 'online', 'lighting', 'barrier', 'queue')",
             name="ck_parking_activity_events_type",
         ),
         Index("ix_parking_activity_events_occurred_at", "occurred_at"),

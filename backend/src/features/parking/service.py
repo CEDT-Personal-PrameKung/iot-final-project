@@ -29,7 +29,6 @@ from src.features.parking.api_schemas import (
     EntranceQueueResponse,
     EntranceQueueStatusType,
     EnvironmentTelemetryResponse,
-    FlameAlertResponse,
     GatewayNodeStatus,
     LightConditionType,
     LightingAutomationConfig,
@@ -56,7 +55,6 @@ from src.mqtt.topics import (
     TOPIC_ENTRANCE_QUEUE,
     TOPIC_ENTRANCE_SENSOR,
     TOPIC_ENVIRONMENT_SENSOR,
-    TOPIC_FLAME_SENSOR,
     TOPIC_LIGHTING_CONTROL,
     TOPIC_LIGHTING_STATUS,
     TOPIC_PARKING_STATUS,
@@ -317,25 +315,6 @@ def _build_entrance_queue(gateway: GatewayStatusRecord | None) -> EntranceQueueR
     )
 
 
-def _build_flame_alert(gateway: GatewayStatusRecord | None) -> FlameAlertResponse:
-    if gateway is None:
-        return FlameAlertResponse()
-    return FlameAlertResponse(
-        detected=bool(gateway.flame_detected),
-        device_id=gateway.flame_device_id,
-        raw_value=gateway.flame_raw_value,
-        timestamp=_ensure_utc(gateway.last_flame_at) if gateway.last_flame_at else None,
-    )
-
-
-def get_flame_status(db: Session) -> FlameAlertResponse:
-    """Return the latest flame detection sensor alert state."""
-    gateway = db.scalar(
-        select(GatewayStatusRecord).order_by(desc(GatewayStatusRecord.updated_at)).limit(1)
-    )
-    return _build_flame_alert(gateway)
-
-
 def get_entrance_queue(db: Session) -> EntranceQueueResponse:
     """Return the latest barrier ultrasonic entrance queue status."""
     gateway = db.scalar(
@@ -390,7 +369,6 @@ def get_parking_overview(
         updated_at=_ensure_utc(gateway.updated_at) if gateway is not None else None,
     )
     entrance_queue = _build_entrance_queue(gateway)
-    flame_alert = _build_flame_alert(gateway)
     environment = _fetch_latest_environment(telemetry_engine_getter, now)
     lights, latest_light = _build_lights_list(db, saved_config, now)
     occupancy_history = _fetch_occupancy_history(telemetry_engine_getter, history_limit)
@@ -408,8 +386,6 @@ def get_parking_overview(
         candidate_timestamps.append(barrier.updated_at)
     if entrance_queue.timestamp is not None:
         candidate_timestamps.append(entrance_queue.timestamp)
-    if flame_alert.timestamp is not None:
-        candidate_timestamps.append(flame_alert.timestamp)
     if latest_light is not None:
         candidate_timestamps.append(_ensure_utc(latest_light.updated_at))
     if recent_activity:
@@ -425,7 +401,6 @@ def get_parking_overview(
         lights=lights,
         barrier=barrier,
         entrance_queue=entrance_queue,
-        flame_alert=flame_alert,
         occupancy_history=occupancy_history,
         recent_activity=recent_activity,
         updated_at=updated_at,
@@ -742,7 +717,6 @@ def get_admin_configs(db: Session) -> ParkingConfigsResponse:
                     TOPIC_VISION_DETECTION,
                     TOPIC_ENTRANCE_SENSOR,
                     TOPIC_ENTRANCE_QUEUE,
-                    TOPIC_FLAME_SENSOR,
                     TOPIC_BARRIER_CONTROL,
                 ],
                 last_seen_at=gw_seen,

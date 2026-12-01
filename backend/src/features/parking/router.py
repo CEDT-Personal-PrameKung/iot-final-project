@@ -15,7 +15,6 @@ from src.features.parking.api_schemas import (
     BarrierCommandRequest,
     BarrierCommandResponse,
     EntranceQueueResponse,
-    FlameAlertResponse,
     LightingCommandRequest,
     LightingCommandResponse,
     ParkingConfigsResponse,
@@ -30,7 +29,6 @@ from src.features.parking.service import (
     get_admin_configs,
     get_activity_reports,
     get_entrance_queue,
-    get_flame_status,
     get_parking_overview,
     update_admin_configs,
 )
@@ -115,17 +113,6 @@ def read_entrance_queue(
     db: Session = Depends(get_db),
 ) -> EntranceQueueResponse:
     return get_entrance_queue(db)
-
-
-@parking_router.get(
-    "/sensor/flame",
-    response_model=FlameAlertResponse,
-    summary="Get current fire/flame sensor alert status",
-)
-def read_flame_status(
-    db: Session = Depends(get_db),
-) -> FlameAlertResponse:
-    return get_flame_status(db)
 
 
 @parking_router.post(

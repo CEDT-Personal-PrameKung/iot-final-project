@@ -2,22 +2,11 @@
 
 import { MOCK_PARKING_SNAPSHOT } from "@/features/parking/mock-data";
 import { fetchBackendJson } from "@/lib/api/backend";
-import type {
-  EntranceQueue,
-  FlameAlert,
-  ParkingOverviewSnapshot,
-} from "@/types/parking";
+import type { EntranceQueue, ParkingOverviewSnapshot } from "@/types/parking";
 
 const DEFAULT_ENTRANCE_QUEUE: EntranceQueue = {
   status: "NO_VEHICLE",
   distance: null,
-  timestamp: null,
-};
-
-const DEFAULT_FLAME_ALERT: FlameAlert = {
-  detected: false,
-  deviceId: null,
-  rawValue: null,
   timestamp: null,
 };
 
@@ -40,16 +29,14 @@ export interface SetParkingLightResult {
 export async function getParkingOverview(): Promise<ParkingOverviewSnapshot> {
   try {
     const result = await fetchBackendJson<
-      Omit<ParkingOverviewSnapshot, "entranceQueue" | "flameAlert"> & {
+      Omit<ParkingOverviewSnapshot, "entranceQueue"> & {
         entranceQueue?: EntranceQueue;
-        flameAlert?: FlameAlert;
       }
     >("/parking/overview");
     if (result.ok) {
       return {
         ...result.data,
         entranceQueue: result.data.entranceQueue ?? DEFAULT_ENTRANCE_QUEUE,
-        flameAlert: result.data.flameAlert ?? DEFAULT_FLAME_ALERT,
       };
     }
   } catch {
@@ -57,22 +44,6 @@ export async function getParkingOverview(): Promise<ParkingOverviewSnapshot> {
   }
 
   return MOCK_PARKING_SNAPSHOT;
-}
-
-/**
- * Fetches the current flame sensor alert status from FastAPI (`GET /parking/sensor/flame`).
- */
-export async function getFlameStatus(): Promise<FlameAlert> {
-  try {
-    const result = await fetchBackendJson<FlameAlert>("/parking/sensor/flame");
-    if (result.ok) {
-      return result.data;
-    }
-  } catch {
-    // Default safely when backend is unreachable.
-  }
-
-  return DEFAULT_FLAME_ALERT;
 }
 
 /**

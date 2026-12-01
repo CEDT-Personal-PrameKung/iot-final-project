@@ -7,9 +7,6 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/features/auth/account-menu";
 import { getSessionUser } from "@/features/auth/session";
-import { FlameAlertBanner } from "@/features/parking/flame-alert-banner";
-import { getPublicParkingWsUrl } from "@/lib/api/backend";
-import { getFlameStatus } from "@/lib/api/parking";
 
 export default function DashboardLayout({
   children,
@@ -42,27 +39,8 @@ export default function DashboardLayout({
           </nav>
         </div>
       </header>
-      <Suspense fallback={null}>
-        <GlobalFlameAlert />
-      </Suspense>
       {children}
     </div>
-  );
-}
-
-async function GlobalFlameAlert() {
-  const [initialAlert, sessionUser] = await Promise.all([
-    getFlameStatus(),
-    getSessionUser(),
-  ]);
-  const wsUrl = getPublicParkingWsUrl();
-
-  return (
-    <FlameAlertBanner
-      initialAlert={initialAlert}
-      wsUrl={wsUrl}
-      isAdmin={sessionUser?.role === "admin"}
-    />
   );
 }
 

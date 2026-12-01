@@ -16,7 +16,6 @@ from src.features.parking.schemas import (
     VisionDetectionPayload,
 )
 from src.features.sensors.entrance import EntranceQueuePayload, EntranceSensorPayload
-from src.features.sensors.flame import FlameSensorPayload
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +40,6 @@ class ParkingTelemetrySnapshot:
     entrance_sensor: EntranceSensorPayload | None
     lighting_by_device: dict[str, LightingStatusPayload]
     entrance_queue: EntranceQueuePayload | None = None
-    flame_sensor: FlameSensorPayload | None = None
 
 
 TransitionCallback = Callable[[str, Any], None]
@@ -92,7 +90,6 @@ class ParkingTelemetryStore:
         self._vision_detection: VisionDetectionPayload | None = None
         self._entrance_sensor: EntranceSensorPayload | None = None
         self._entrance_queue: EntranceQueuePayload | None = None
-        self._flame_sensor: FlameSensorPayload | None = None
         self._lighting_by_device: dict[str, LightingStatusPayload] = {}
 
     def snapshot(self) -> ParkingTelemetrySnapshot:
@@ -104,7 +101,6 @@ class ParkingTelemetryStore:
                 entrance_sensor=self._entrance_sensor,
                 lighting_by_device=dict(self._lighting_by_device),
                 entrance_queue=self._entrance_queue,
-                flame_sensor=self._flame_sensor,
             )
 
     def handle_parking_status(
@@ -272,47 +268,6 @@ class ParkingTelemetryStore:
 
         if self._on_update is not None:
             self._on_update("entrance_queue", parsed)
-        return parsed
-
-    def handle_flame_sensor(
-        self, _topic: str, payload: bytes
-    ) -> FlameSensorPayload | None:
-        """Validate and process a `parking/sensor/flame` MQTT payload."""
-        parsed = FlameSensorPayload.model_validate_json(payload)
-        with self._lock:
-            previous = self._flame_sensor
-            if previous is not None and parsed.measured_at <= previous.measured_at:
-                logger.debug(
-                    "Ignored stale/duplicate parking/sensor/flame payload (timestamp=%s)",
-                    parsed.measured_at.isoformat(),
-                )
-                return None
-
-            self._flame_sensor = parsed
-
-        changed = previous is None or (
-            previous.detected != parsed.detected or previous.raw_value != parsed.raw_value
-        )
-        if parsed.detected:
-            logger.warning(
-                "parking/sensor/flame ALERT: device=%s detected=True raw_value=%s",
-                parsed.device_id,
-                parsed.raw_value,
-            )
-        elif changed:
-            logger.info(
-                "parking/sensor/flame updated: device=%s detected=False raw_value=%s",
-                parsed.device_id,
-                parsed.raw_value,
-            )
-        else:
-            logger.debug(
-                "parking/sensor/flame heartbeat received (timestamp=%s)",
-                parsed.measured_at.isoformat(),
-            )
-
-        if self._on_update is not None:
-            self._on_update("flame_sensor", parsed)
         return parsed
 
     def handle_lighting_status(

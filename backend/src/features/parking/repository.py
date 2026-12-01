@@ -25,7 +25,6 @@ from src.features.parking.schemas import (
     VisionDetectionPayload,
 )
 from src.features.sensors.entrance import EntranceQueuePayload, EntranceSensorPayload
-from src.features.sensors.flame import FlameSensorPayload
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +92,6 @@ class ParkingPersistenceService:
         self._last_neon_vision_at: datetime | None = None
         self._last_neon_entrance_at: datetime | None = None
         self._last_neon_queue_at: datetime | None = None
-        self._last_neon_flame_at: datetime | None = None
         self._last_vision_spots: dict[str, bool] = {}
         self._last_vision_detection_labels: dict[str, str | None] = {}
         self._last_occupancy_sample_at: datetime | None = None
@@ -114,8 +112,6 @@ class ParkingPersistenceService:
             return self.persist_entrance_sensor(payload)
         if kind == "entrance_queue" and isinstance(payload, EntranceQueuePayload):
             return self.persist_entrance_queue(payload)
-        if kind == "flame_sensor" and isinstance(payload, FlameSensorPayload):
-            return self.persist_flame_sensor(payload)
         if kind == "lighting_status" and isinstance(payload, LightingStatusPayload):
             return self.persist_lighting_status(payload)
         if kind == "lighting_control" and isinstance(payload, str):
@@ -607,84 +603,6 @@ class ParkingPersistenceService:
                         )
 
             self._last_neon_queue_at = payload.timestamp
-            return changed
-
-    def persist_flame_sensor(self, payload: FlameSensorPayload) -> bool:
-        """Persist flame sensor state and log fire/clear transitions immediately."""
-        with self._lock:
-            if self._session_factory is None:
-                self._warn_neon_missing()
-                return False
-
-            measured_at = payload.measured_at
-            next_raw_value = (
-                float(payload.raw_value) if payload.raw_value is not None else None
-            )
-
-            with self._session_factory() as session:
-                with session.begin():
-                    gateway = session.get(GatewayStatusRecord, self._gateway_id)
-                    if (
-                        gateway is not None
-                        and gateway.last_flame_at is not None
-                        and _ensure_utc(measured_at) <= _ensure_utc(gateway.last_flame_at)
-                    ):
-                        return False
-
-                    previous_detected = (
-                        gateway.flame_detected if gateway is not None else False
-                    )
-                    changed = gateway is None or (
-                        gateway.flame_detected != payload.detected
-                        or gateway.flame_raw_value != next_raw_value
-                        or gateway.flame_device_id != payload.device_id
-                    )
-                    if not changed and not _should_write_heartbeat(
-                        self._last_neon_flame_at,
-                        measured_at,
-                        self._heartbeat_interval_seconds,
-                    ):
-                        return False
-
-                    if gateway is None:
-                        gateway = GatewayStatusRecord(
-                            gateway_id=self._gateway_id,
-                            updated_at=measured_at,
-                        )
-                        session.add(gateway)
-
-                    gateway.flame_detected = payload.detected
-                    gateway.flame_device_id = payload.device_id
-                    gateway.flame_raw_value = next_raw_value
-                    gateway.last_flame_at = measured_at
-                    gateway.updated_at = measured_at
-
-                    if previous_detected != payload.detected:
-                        if payload.detected:
-                            summary = "Fire / flame detected in parking area!"
-                            detail = (
-                                f"Sensor {payload.device_id} triggered (reading {next_raw_value:.0f})"
-                                if next_raw_value is not None
-                                else f"Sensor {payload.device_id} detected flame"
-                            )
-                        else:
-                            summary = "Flame alert cleared"
-                            detail = (
-                                f"Sensor {payload.device_id} returned to normal (reading {next_raw_value:.0f})"
-                                if next_raw_value is not None
-                                else f"Sensor {payload.device_id} returned to normal"
-                            )
-                        session.add(
-                            ParkingActivityEventRecord(
-                                event_type="flame",
-                                device_id=payload.device_id,
-                                summary=summary,
-                                detail=detail,
-                                occurred_at=measured_at,
-                            )
-                        )
-
-            self._last_neon_flame_at = measured_at
             return changed
 
     def persist_lighting_status(self, payload: LightingStatusPayload) -> bool:

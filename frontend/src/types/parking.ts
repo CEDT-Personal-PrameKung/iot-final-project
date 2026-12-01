@@ -51,13 +51,6 @@ export interface EntranceQueue {
   timestamp: string | null;
 }
 
-export interface FlameAlert {
-  detected: boolean;
-  deviceId: string | null;
-  rawValue: number | null;
-  timestamp: string | null;
-}
-
 export interface BarrierStatus {
   state: "open" | "closed";
   mode: "auto" | "manual";
@@ -96,7 +89,6 @@ export interface ParkingOverviewSnapshot {
   lights: ParkingLight[];
   barrier?: BarrierStatus;
   entranceQueue: EntranceQueue;
-  flameAlert: FlameAlert;
   occupancyHistory: OccupancyTrendPoint[];
   recentActivity: ParkingActivityEvent[];
   updatedAt: string;
@@ -117,5 +109,4 @@ export type ParkingWebSocketEvent =
   | { type: "lighting_status"; payload: ParkingLight[] }
   | { type: "barrier_status"; payload: BarrierStatus }
   | { type: "entrance_queue"; payload: EntranceQueue }
-  | { type: "flame_alert"; payload: FlameAlert }
   | { type: "activity_event"; payload: ParkingActivityEvent };

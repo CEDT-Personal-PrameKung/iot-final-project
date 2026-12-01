@@ -16,17 +16,12 @@ from src.features.parking import (
     ParkingTelemetryStore,
     VisionDetectionPayload,
 )
-from src.features.sensors import (
-    EntranceQueuePayload,
-    EntranceSensorPayload,
-    FlameSensorPayload,
-)
+from src.features.sensors import EntranceQueuePayload, EntranceSensorPayload
 from src.mqtt.subscriber import build_default_subscriber
 from src.mqtt.topics import (
     TOPIC_ENTRANCE_QUEUE,
     TOPIC_ENTRANCE_SENSOR,
     TOPIC_ENVIRONMENT_SENSOR,
-    TOPIC_FLAME_SENSOR,
     TOPIC_LIGHTING_STATUS,
     TOPIC_PARKING_STATUS,
     TOPIC_VISION_DETECTION,
@@ -78,10 +73,6 @@ SAMPLE_ENTRANCE_SENSOR = (
 
 SAMPLE_ENTRANCE_QUEUE = (
     b'{"timestamp":"2026-11-28T01:58:00.000+00:00","distance":24.50,"status":"IN_QUEUE"}'
-)
-
-SAMPLE_FLAME_SENSOR = (
-    b'{"device_id":"yd-esp32-flame","timestamp":"2026-11-29T13:20:00+00:00","detected":true,"raw_value":120}'
 )
 
 SAMPLE_LIGHTING_STATUS = (
@@ -188,31 +179,6 @@ class PayloadSchemaTests(unittest.TestCase):
             }
         )
         self.assertIsNone(nullable_distance.distance)
-
-    def test_validates_sample_flame_sensor_and_aliases(self) -> None:
-        canonical = FlameSensorPayload.model_validate_json(SAMPLE_FLAME_SENSOR)
-        self.assertEqual(canonical.device_id, "yd-esp32-flame")
-        self.assertTrue(canonical.detected)
-        self.assertEqual(canonical.raw_value, 120.0)
-
-        esp_alias = FlameSensorPayload.model_validate(
-            {
-                "timestamp_unix_s": 1795872000,
-                "flame_detected": False,
-                "analog_value": 4020,
-            }
-        )
-        self.assertEqual(esp_alias.device_id, "flame-sensor-01")
-        self.assertFalse(esp_alias.detected)
-        self.assertEqual(esp_alias.raw_value, 4020.0)
-
-        status_alias = FlameSensorPayload.model_validate(
-            {
-                "timestamp": "2026-11-29T20:21:00+07:00",
-                "status": "FIRE",
-            }
-        )
-        self.assertTrue(status_alias.detected)
 
     def test_validates_sample_lighting_status(self) -> None:
         parsed = LightingStatusPayload.model_validate_json(SAMPLE_LIGHTING_STATUS)
@@ -374,7 +340,6 @@ class ParkingTelemetryStoreTests(unittest.TestCase):
             (TOPIC_VISION_DETECTION, SAMPLE_VISION_DETECTION),
             (TOPIC_ENTRANCE_SENSOR, SAMPLE_ENTRANCE_SENSOR),
             (TOPIC_ENTRANCE_QUEUE, SAMPLE_ENTRANCE_QUEUE),
-            (TOPIC_FLAME_SENSOR, SAMPLE_FLAME_SENSOR),
             (TOPIC_LIGHTING_STATUS, SAMPLE_LIGHTING_STATUS),
             (TOPIC_ENVIRONMENT_SENSOR, env_payload),
             # Malformed payload should be caught & logged without raising
@@ -391,9 +356,6 @@ class ParkingTelemetryStoreTests(unittest.TestCase):
         self.assertIsNotNone(snap.vision_detection)
         self.assertIsNotNone(snap.entrance_sensor)
         self.assertIsNotNone(snap.entrance_queue)
-        self.assertIsNotNone(snap.flame_sensor)
-        assert snap.flame_sensor is not None
-        self.assertTrue(snap.flame_sensor.detected)
         assert snap.entrance_queue is not None
         self.assertEqual(snap.entrance_queue.status, "IN_QUEUE")
         self.assertIn("yd-esp32-508ec34eb580", snap.lighting_by_device)

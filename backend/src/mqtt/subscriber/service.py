@@ -24,7 +24,6 @@ from src.mqtt.topics import (
     TOPIC_ENTRANCE_QUEUE,
     TOPIC_ENTRANCE_SENSOR,
     TOPIC_ENVIRONMENT_SENSOR,
-    TOPIC_FLAME_SENSOR,
     TOPIC_LIGHTING_CONTROL,
     TOPIC_LIGHTING_STATUS,
     TOPIC_PARKING_STATUS,
@@ -267,9 +266,6 @@ def build_default_subscriber(
     )
     subscriber.register_handler(
         TOPIC_ENTRANCE_QUEUE, telemetry_store.handle_entrance_queue
-    )
-    subscriber.register_handler(
-        TOPIC_FLAME_SENSOR, telemetry_store.handle_flame_sensor
     )
     subscriber.register_handler(
         TOPIC_LIGHTING_STATUS, telemetry_store.handle_lighting_status
